@@ -352,41 +352,29 @@ async function lookup() {
   status.textContent = "Searching Minecraft profiles...";
 
   try {
-    const url =
-      "https://playerdb.co/api/player/minecraft/" +
-      encodeURIComponent(name);
 
-    const response = await fetch(url);
+const url =
+  "https://blockage-api.justek09.workers.dev/profile?username=" +
+  encodeURIComponent(name);
 
-    let payload;
+const response = await fetch(url);
 
-    try {
-      payload = await response.json();
-    } catch {
-      throw new Error("The profile service returned an invalid response.");
-    }
+let payload;
 
-    if (!response.ok) {
-      if (response.status === 429) {
-        throw new Error("Too many requests. Please try again later.");
-      }
+try {
+  payload = await response.json();
+} catch {
+  throw new Error("The profile service returned an invalid response.");
+}
 
-      throw new Error("The profile service is unavailable. Try again later.");
-    }
+if (!response.ok || !payload.success || !payload.player) {
+  throw new Error("Minecraft account not found or service unavailable.");
+}
 
-    if (
-      !payload.success ||
-      payload.code !== "player.found" ||
-      !payload.data ||
-      !payload.data.player
-    ) {
-      throw new Error("Minecraft account not found.");
-    }
-
-    const player = payload.data.player;
-
-    const username = player.username;
-    const uuid = player.id;
+const player = payload.player;
+const username = player.username;
+const uuid = player.uuid;
+;
 
     if (!username || !uuid) {
       throw new Error("Invalid player information received.");
