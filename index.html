@@ -8,6 +8,7 @@ input.addEventListener("keydown", (e) => {
 
 async function lookup() {
   const name = input.value.trim();
+
   const status = document.getElementById("status");
   const result = document.getElementById("result");
   const btn = document.getElementById("searchBtn");
@@ -15,86 +16,88 @@ async function lookup() {
   result.style.display = "none";
 
   if (!/^[a-zA-Z0-9_]{3,16}$/.test(name)) {
-    status.textContent =
-      "Please enter a valid Minecraft username (3–16 characters).";
+    status.textContent = "Enter a valid Minecraft username.";
     return;
   }
 
   btn.disabled = true;
-  status.textContent = "Searching Minecraft profiles...";
+  status.textContent = "Searching Minecraft database...";
 
   try {
-    // Use PlayerDB instead of calling Mojang directly.
     const url =
-      "https://playerdb.co/api/player/minecraft/" +
-      encodeURIComponent(name);
+      "https://mc-api.io/profile/" +
+      encodeURIComponent(name) +
+      "/JAVA";
 
     const response = await fetch(url);
-    const payload = await response.json();
+
+    let data;
+
+    try {
+      data = await response.json();
+    } catch {
+      throw new Error("Invalid response from Minecraft API.");
+    }
 
     if (!response.ok) {
+      if (response.status === 404) {
+        throw new Error("Minecraft account not found.");
+      }
+
+      if (response.status === 429) {
+        throw new Error("Too many requests. Please try again later.");
+      }
+
       throw new Error(
-        response.status === 429
-          ? "Too many requests. Please wait and try again."
-          : "The profile service is temporarily unavailable."
+        data.message || "Minecraft API is temporarily unavailable."
       );
     }
 
-    if (payload.code !== "player.found") {
-      throw new Error("Minecraft account not found.");
+    if (!data.uuid || !data.name) {
+      throw new Error("No valid Minecraft profile was returned.");
     }
 
-    const player = payload.data.player;
+    const uuid = data.uuid;
 
-    const username = player.username;
-    const uuid = player.id;
-    const formattedUUID = uuid.includes("-")
-      ? uuid
-      : uuid.replace(
-          /^(.{8})(.{4})(.{4})(.{4})(.{12})$/,
-          "$1-$2-$3-$4-$5"
-        );
+    // Player information
+    document.getElementById("playerName").textContent = data.name;
+    document.getElementById("uuid").textContent = uuid;
 
-    // Display player information.
-    document.getElementById("playerName").textContent = username;
-    document.getElementById("uuid").textContent = formattedUUID;
-
+    // Minecraft skin/avatar
     const avatar = document.getElementById("avatar");
+
+    avatar.src =
+      "https://mc-api.io/render/FACE/" +
+      encodeURIComponent(uuid) +
+      "?size=256";
 
     avatar.onerror = () => {
       avatar.onerror = null;
       avatar.src =
         "https://mc-heads.net/avatar/" +
-        encodeURIComponent(uuid) + "/100";
+        encodeURIComponent(uuid) +
+        "/100";
     };
 
-    avatar.src = player.avatar ||
-      "https://mc-heads.net/avatar/" +
-      encodeURIComponent(uuid) + "/100";
-
-    document.getElementById("created").textContent =
-      "Unavailable";
-
-    document.getElementById("age").textContent =
-      "Unknown";
+    // Account creation date is not verified by this API.
+    document.getElementById("created").textContent = "Unavailable";
+    document.getElementById("age").textContent = "Unknown";
 
     result.style.display = "block";
-    status.textContent = "Profile successfully found!";
+    status.textContent = "✓ Minecraft profile found successfully!";
 
   } catch (error) {
-    console.error("Minecraft lookup error:", error);
+    console.error("Lookup error:", error);
 
-    if (error instanceof TypeError) {
-      status.textContent =
-        "Connection error. The profile API may be unavailable or blocked.";
-    } else {
-      status.textContent =
-        error.message || "Something went wrong. Please try again.";
-    }
+    status.textContent =
+      error.name === "TypeError"
+        ? "Network error. Check your internet connection or API availability."
+        : error.message;
 
   } finally {
     btn.disabled = false;
   }
 }
 </script>
+
 
